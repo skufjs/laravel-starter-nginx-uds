@@ -1,6 +1,6 @@
 # Инструкция по работе с Laravel Boilerplate
 
-Этот boilerplate предназначен для быстрого развертывания Laravel-проекта с архитектурой **PHP-FPM 8.5 + Nginx 1.29 (Unix Socket) + PostgreSQL 18.2 + Redis 8.6**.
+Этот boilerplate предназначен для быстрого развертывания Laravel-проекта с архитектурой **PHP-FPM 8.5 + Nginx 1.31 (Unix Socket) + PostgreSQL 18.2 + Redis 8.6**.
 
 ---
 
@@ -41,7 +41,7 @@ Laravel как REST / GraphQL API без UI. Один сервис, проста
 ```text
 ├── docker/
 │   ├── php.Dockerfile            # Multi-stage: php-base → frontend-build → production
-│   ├── nginx.Dockerfile          # Nginx 1.29 Alpine
+│   ├── nginx.Dockerfile          # Nginx 1.31 Alpine
 │   ├── php/
 │   │   ├── php.ini               # PHP конфиг для разработки (display_errors = On)
 │   │   ├── php.prod.ini          # PHP конфиг для production (display_errors = Off, OPCache max)
