@@ -6,11 +6,20 @@
 # - Production: самодостаточный immutable-образ с public/ и build-ассетами
 #
 # Stages:
+#   frontend-vendor — пакеты Composer для сборки фронтенда
 #   frontend-build  — сборка Vite-ассетов
 #   nginx-base      — общая база Nginx
 #   development     — dev-образ без копирования кода приложения
 #   production      — prod-образ с public/ внутри контейнера
 # ==============================================================================
+
+# Пакеты Composer для сборки фронтенда: Livewire с Flux берёт стили из vendor
+FROM composer:2 AS frontend-vendor
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --no-progress --ignore-platform-reqs
 
 FROM node:24-alpine AS frontend-build
 
@@ -22,6 +31,7 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # Копируем проект и собираем production-ассеты
 COPY . ./
+COPY --from=frontend-vendor /app/vendor ./vendor
 RUN npm run build
 
 

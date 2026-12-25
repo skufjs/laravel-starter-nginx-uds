@@ -40,7 +40,7 @@ Laravel как REST / GraphQL API без UI. Один сервис, проста
 
 ```text
 ├── docker/
-│   ├── php.Dockerfile            # Multi-stage: php-base → frontend-build → production
+│   ├── php.Dockerfile            # Multi-stage: frontend-vendor → frontend-build → php-base → production
 │   ├── nginx.Dockerfile          # Nginx 1.31 Alpine
 │   ├── php/
 │   │   ├── php.ini               # PHP конфиг для разработки (display_errors = On)

@@ -9,11 +9,20 @@
 #
 # Context: корень проекта (.)
 # Stages:
-#   frontend-build — сборка фронтенд-ассетов
-#   php-base       — общая база: PHP, ext, composer (без php.ini, USER, CMD)
-#   development    — dev-среда: php.ini, USER, CMD
-#   production     — prod-образ: php.prod.ini, код, vendor, USER, CMD
+#   frontend-vendor — пакеты Composer для сборки фронтенда
+#   frontend-build  — сборка фронтенд-ассетов
+#   php-base        — общая база: PHP, ext, composer (без php.ini, USER, CMD)
+#   development     — dev-среда: php.ini, USER, CMD
+#   production      — prod-образ: php.prod.ini, код, vendor, USER, CMD
 # ==============================================================================
+
+# Пакеты Composer для сборки фронтенда: Livewire с Flux берёт стили из vendor
+FROM composer:2 AS frontend-vendor
+
+WORKDIR /app
+
+COPY composer.json composer.lock ./
+RUN composer install --no-dev --no-scripts --no-autoloader --no-interaction --no-progress --ignore-platform-reqs
 
 FROM node:24-alpine AS frontend-build
 WORKDIR /app
@@ -24,6 +33,7 @@ RUN if [ -f package-lock.json ]; then npm ci; else npm install; fi
 
 # Копируем проект и собираем ассеты
 COPY . ./
+COPY --from=frontend-vendor /app/vendor ./vendor
 RUN npm run build
 
 
