@@ -147,6 +147,7 @@ DB_USERNAME=postgres
 DB_PASSWORD=password
 
 REDIS_HOST=laravel-redis-nginx-uds
+REDIS_PASSWORD=password
 REDIS_PORT=6379
 
 QUEUE_CONNECTION=redis
