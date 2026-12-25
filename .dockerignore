@@ -1,58 +1,42 @@
-# ==============================================================================
-# .dockerignore — исключения из контекста сборки Docker
-# ==============================================================================
-
-# Git
+# Git, IDE, документация
 .git
 .gitignore
 .gitattributes
-.github/
-
-# IDE
+.editorconfig
 .idea/
 .vscode/
-.editorconfig
+*.md
 
-# Docker (не нужны внутри образа)
+# Docker (docker/php и настройки сервера нужны внутри образа)
+docker/Dockerfile
+.dockerignore
 docker-compose*.yml
 Makefile
-.dockerignore
-
-# Документация
-docs/
-*.md
-LICENSE
 
 # Переменные окружения (секреты!)
 .env
 .env.*
-!.env.example
-.env.production
 
-# Node.js (собирается в отдельном stage)
-node_modules/
-
-# PHP зависимости (устанавливаются внутри образа через composer install)
+# Устанавливается внутри образа
 vendor/
+node_modules/
 
 # Тесты
 tests/
 phpunit.xml
+.phpunit.cache/
 .phpunit.result.cache
 
-# Кеши и логи
-storage/logs/
+# Создаётся во время работы и сборки
+public/hot
+public/build/
+bootstrap/ssr/
+bootstrap/cache/*.php
 storage/app/
-storage/framework/cache/*
-storage/framework/sessions/*
-storage/framework/views/*
+storage/logs/
+storage/framework/
+public/storage
+database/*.sqlite
 
 # OS
 .DS_Store
-Thumbs.db
-
-# Vite dev-server флаг (не нужен в production)
-public/hot
-
-# Кеши Laravel (могут содержать dev-зависимости)
-bootstrap/cache/*.php

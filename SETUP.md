@@ -1,6 +1,6 @@
 # Инструкция по работе с Laravel Boilerplate
 
-Этот boilerplate предназначен для быстрого развертывания Laravel-проекта с архитектурой **PHP-FPM 8.5 + Nginx 1.31 (Unix Socket) + PostgreSQL 18.2 + Redis 8.6**.
+Boilerplate для быстрого старта проекта на **Laravel + PHP-FPM + Nginx (Unix Socket) + PostgreSQL 18.7 + Redis 8.12**.
 
 ---
 
@@ -10,53 +10,45 @@
 2. [Структура проекта](#структура-проекта)
 3. [Быстрый старт (Development)](#быстрый-старт-development)
 4. [Работа с окружениями](#работа-с-окружениями)
-5. [Команды Makefile](#команды-makefile)
-6. [Тестирование](#тестирование)
-7. [Production-деплой](#production-деплой)
-8. [Архитектура Docker](#архитектура-docker)
-9. [Конфигурация сервисов](#конфигурация-сервисов)
-10. [SSL/TLS (HTTPS)](#ssltls-https)
-11. [Troubleshooting](#troubleshooting)
+5. [Фронтенд: Blade, Livewire, Inertia + Vue](#фронтенд-blade-livewire-inertia--vue)
+6. [SSR для Inertia](#ssr-для-inertia)
+7. [Очередь и расписание](#очередь-и-расписание)
+8. [Команды Makefile](#команды-makefile)
+9. [Тестирование](#тестирование)
+10. [Production-деплой](#production-деплой)
+11. [Архитектура Docker](#архитектура-docker)
+12. [Конфигурация сервисов](#конфигурация-сервисов)
+13. [Troubleshooting](#troubleshooting)
 
 ---
 
 ## Для каких приложений подходит
 
-### ✅ Blade-based приложения
-Классический Laravel: Blade templates, server-side rendering, Tailwind/Bootstrap.
-**Примеры:** CRM, админки, корпоративные сайты, SaaS-панели, internal tools.
+- **Сайты и приложения, где страницы отдаёт сам Laravel:** Blade, Livewire, Inertia + Vue.
+- **Админки, CRM, личные кабинеты, SaaS.**
+- **Публичные сайты:** Blade и Livewire поисковики видят сразу, для Inertia включите SSR.
 
-### ✅ Laravel + Livewire / Inertia
-Frontend внутри Laravel: Livewire, Inertia + Vue/React. JS живёт в `resources/`, Vite используется только для сборки.
-
-### ✅ API-only backend
-Laravel как REST / GraphQL API без UI. Один сервис, простая деплой-модель.
-
-**Итог:** подходит для Blade, Livewire, Inertia, API-only, Admin panels, Small–medium SaaS.
+Если API нужен ещё и мобильному приложению, берите `laravel-starter-nginx-uds-vue` или `laravel-starter-nginx-uds-nuxt`: там Laravel и сайт разделены.
 
 ---
 
 ## Структура проекта
 
 ```text
+├── config/trustedproxy.php           # Доверие к прокси: https и адрес посетителя
 ├── docker/
-│   ├── php.Dockerfile            # Multi-stage: frontend-vendor → frontend-build → php-base → production
-│   ├── nginx.Dockerfile          # Nginx 1.31 Alpine
-│   ├── php/
-│   │   ├── php.ini               # PHP конфиг для разработки (display_errors = On)
-│   │   ├── php.prod.ini          # PHP конфиг для production (display_errors = Off, OPCache max)
-│   │   └── www.conf              # PHP-FPM pool (Unix Socket, healthcheck ping)
-│   └── nginx/
-│       └── conf.d/
-│           └── laravel.conf      # Nginx vhost (security headers, FastCGI buffers)
-├── docker-compose.yml            # Базовая конфигурация сервисов и разработка
-├── docker-compose.prod.yml       # Прод-конфигурация сервисов
-├── docker-compose.prod.local.yml # Prod: локальный запуск (сборка из Dockerfile)
-├── .dockerignore                 # Исключения из контекста сборки
-├── .env.docker                   # Шаблон Docker-переменных для .env
-├── .env.production.example       # Пример production-переменных
-├── Makefile                      # Автоматизация всех операций
-└── README.md / SETUP.md          # Основная документация по проекту
+│   ├── Dockerfile                    # Все образы: PHP, Node, SSR и Nginx
+│   ├── nginx/conf.d/laravel.conf     # Настройки Nginx
+│   └── php/                          # php.ini, php.prod.ini, www.conf (PHP-FPM)
+├── docker-compose.yml                # Разработка
+├── docker-compose.prod.yml           # Production (сервер, Dokploy)
+├── docker-compose.prod.local.yml     # Добавка к prod: открытый порт на своей машине
+├── .dockerignore                     # Что не попадает в образы
+├── .env.example                      # Готовый .env для разработки
+├── .env.docker                       # Docker-переменные, если .env в проекте уже есть
+├── .env.production.example           # Пример production-переменных
+├── Makefile                          # Все команды
+└── README.md / SETUP.md              # Документация
 ```
 
 ---
@@ -65,392 +57,391 @@ Laravel как REST / GraphQL API без UI. Один сервис, проста
 
 ### Предварительные требования
 
-- **Docker** ≥ 24.0 и **Docker Compose** ≥ 2.20
-- **Git**
+- **Docker** и **Docker Compose** >= 2.24
+- **PHP 8.3+** и **Composer** — только чтобы создать проект (шаг 1)
+- **Make** и **Git**
 
-### Шаг 1. Создание Laravel-проекта
+### Шаг 1. Создание проекта Laravel
+
+Выберите фронтенд и выполните одну из трёх команд:
 
 ```bash
+# Blade: чистый Laravel
 composer create-project laravel/laravel my-project
-cd my-project
+
+# Inertia + Vue: вход, регистрация и профиль уже готовы
+composer create-project --stability=dev laravel/vue-starter-kit my-project dev-main
+
+# Livewire + Flux: вход, регистрация и профиль уже готовы
+composer create-project --stability=dev laravel/livewire-starter-kit my-project dev-main
 ```
+
+Затем:
+
+```bash
+cd my-project
+composer config platform.php 8.5.14
+composer update
+rm -rf database/database.sqlite node_modules
+git init
+```
+
+- **`dev-main` обязательно:** без него Composer поставит старую версию набора, для Laravel 12.
+- `composer config platform.php` и `composer update` подбирают пакеты под PHP из контейнера, даже если на компьютере другая версия.
+- `rm` убирает SQLite (база здесь PostgreSQL) и пакеты npm, установленные для вашей системы: в контейнере они свои.
 
 ### Шаг 2. Копирование файлов boilerplate
 
-Скопируйте в корень Laravel-проекта:
-- Папку `docker/` (со всеми подпапками)
-- Файлы `docker-compose.yml`, `docker-compose.prod.yml`, `docker-compose.prod.local.yml`
-- Файлы `Makefile`, `.dockerignore`, `.env.docker`, `.env.production.example`
-
-### Шаг 3. Настройка конфигурационных файлов Laravel
-
-#### Удаление лишних файлов
-
-Laravel по умолчанию создаёт `database/database.sqlite`. В этом стеке используется PostgreSQL, поэтому удалите файл и добавьте маску в `.gitignore`:
+Выполните в папке проекта:
 
 ```bash
-rm database/database.sqlite
+rsync -a --exclude .git --exclude .gitignore --exclude .idea --exclude .claude --exclude .DS_Store \
+  --exclude .env --exclude .env.production --exclude '/*.md' \
+  ~/WorkSpace/boilerplates/laravel/laravel-starter-nginx-uds/ ./
 ```
 
-Добавьте в `.gitignore`:
+Команда добавит новые файлы и заменит один файл Laravel — `.env.example`.
 
-```text
-database/*.sqlite
+### Шаг 3. Настройка .env
+
+```bash
+cp .env.example .env
 ```
 
-#### Обновление fallback-значений конфигурации
+Файл один на всё: его читают и Laravel, и Docker Compose. Значения для разработки уже готовы. Если порт занят другим проектом, поменяйте его в начале файла.
 
-Laravel хранит дефолтные значения подключений в `config/`. По умолчанию они указывают на `sqlite` и `database`. Для корректной работы в случае проблем с `.env` замените их на значения, соответствующие этому стеку:
-
-**`config/database.php`**
-```php
-'default' => env('DB_CONNECTION', 'pgsql'),
-```
-
-**`config/queue.php`**
-```php
-'default' => env('QUEUE_CONNECTION', 'redis'),
-// ...
-'batching' => [
-    'database' => env('DB_CONNECTION', 'pgsql'),
-],
-'failed' => [
-    'database' => env('DB_CONNECTION', 'pgsql'),
-],
-```
-
-**`config/cache.php`**
-```php
-'default' => env('CACHE_STORE', 'redis'),
-```
-
-**`config/session.php`**
-```php
-'driver' => env('SESSION_DRIVER', 'redis'),
-```
-
-> **Примечание:** Миграция `create_cache_table` создаёт таблицу `cache` в БД, но при `CACHE_STORE=redis` она не используется. Её можно удалить для чистоты или оставить как fallback.
-
----
-
-### Шаг 4. Настройка .env
-
-Откройте `.env` и внесите изменения:
-
-```dotenv
-# --- Замените стандартные значения ---
-DB_CONNECTION=pgsql
-DB_HOST=laravel-postgres-nginx-uds
-DB_PORT=5432
-DB_DATABASE=laravel
-DB_USERNAME=postgres
-DB_PASSWORD=password
-
-REDIS_HOST=laravel-redis-nginx-uds
-REDIS_PASSWORD=password
-REDIS_PORT=6379
-
-QUEUE_CONNECTION=redis
-SESSION_DRIVER=redis
-CACHE_STORE=redis
-
-# --- Добавьте в конец файла (из .env.docker) ---
-PGADMIN_DEFAULT_EMAIL=admin@example.com
-PGADMIN_DEFAULT_PASSWORD=admin
-
-NGINX_PORT=8050
-DB_FORWARD_PORT=5432
-REDIS_FORWARD_PORT=6379
-PGADMIN_PORT=8080
-
-XDEBUG_MODE=off
-XDEBUG_START=no
-XDEBUG_CLIENT_HOST=host.docker.internal
-```
-
-### Шаг 5. Запуск
+### Шаг 4. Запуск
 
 ```bash
 make setup
 ```
 
-Эта команда автоматически:
-1. Соберёт Docker-образы
-2. Запустит все контейнеры (PHP-FPM, Nginx, PostgreSQL, Redis, Queue Worker, Scheduler, Node HMR, pgAdmin)
-3. Установит зависимости (Composer + NPM)
-4. Сгенерирует `APP_KEY`
-5. Запустит миграции
-6. Настроит права доступа
-7. Удалит `public/.htaccess`, так как маршрутизация уже настроена в `laravel.conf`
+Эта команда:
+1. соберёт образы и установит зависимости Composer и npm;
+2. создаст `APP_KEY`, если его ещё нет;
+3. запустит контейнеры и дождётся их готовности;
+4. выполнит `storage:link` и миграции.
 
 **Готово!** Проект доступен:
 - **Сайт:** http://localhost:8050
 - **pgAdmin:** http://localhost:8080
-- **Vite HMR:** http://localhost:5173
+
+В наборах Inertia и Livewire после регистрации нужно подтвердить почту. В разработке письма не отправляются: ссылку ищите в конце `storage/logs/laravel.log`.
+
+В pgAdmin при добавлении сервера укажите host `laravel-postgres-nginx-uds`, порт `5432`, а логин и пароль — из `.env`.
 
 ---
 
 ## Работа с окружениями
 
-### Development (по умолчанию)
+### Development
 
 ```bash
 make up          # Запустить
 make down        # Остановить
-make restart     # Перезапустить
 make logs        # Логи всех сервисов
 ```
 
-Особенности dev-режима:
-- Код монтируется из хоста (изменения применяются мгновенно)
-- Vite HMR для горячей перезагрузки фронтенда
-- pgAdmin для управления БД
-- Порты PostgreSQL и Redis проброшены наружу для IDE/GUI-клиентов
-- Xdebug установлен в dev-образе и включается через `.env`
-- `php.ini` с `display_errors = On`
+- Код монтируется с хоста: правка PHP видна при следующем запросе, а правка CSS, JS и Vue — сразу, без перезагрузки страницы (HMR).
+- Очередь и расписание тоже замечают правки сами.
+- **Vite запускать не нужно:** он работает в контейнере `laravel-node-nginx-uds`. Порт 5173 нужен ему, сайт открывайте на 8050.
+- `node_modules` живут в томе Docker, а не в папке проекта. Новый пакет ставьте через `make npm-require PACKAGE=...`. После `git pull` с новыми зависимостями выполните `make composer-install` и `make npm-install`.
+- Чтобы редактор видел типы, выполните на хосте `npm install`.
+- Порты Vite, PostgreSQL, Redis и pgAdmin открыты только для вашей машины.
+- После правки `.env` выполните `make up`.
 
-### Production
+**Xdebug.** Поставьте в `.env` `XDEBUG_MODE=debug` и `XDEBUG_START=yes`, затем `make up`. В PhpStorm слушайте порт 9003 и сопоставьте папку проекта с `/var/www/laravel`.
+
+### Production на своей машине
 
 ```bash
+make down
 cp .env.production.example .env.production
+make key         # напечатает ключ: впишите его в APP_KEY
 make up-prod
 ```
 
-Особенности prod-режима:
-- Локальный production-запуск через `docker-compose.prod.local.yml`
-- `php.prod.ini`: `display_errors = Off`, OPCache без проверки timestamps, JIT отключён
-- `composer install --no-dev --optimize-autoloader` внутри образа
-- Автоматические миграции выполняются при старте PHP-контейнера
-- Queue Worker и Scheduler работают из тех же образов
-- Graceful shutdown (`STOPSIGNAL SIGQUIT`)
-- Процесс PHP-FPM запускается от `www-data`
+- Код и собранный фронтенд лежат внутри образа, пакетов для разработки в нём нет, процесс работает не от root.
+- `make up-prod` сам пересобирает образы после правок кода.
+- Миграции выполняет отдельный контейнер `laravel-migrate-nginx-uds` и завершается. Приложение ждёт его.
+- Наружу открыт только порт сайта.
+- Данные лежат в отдельных томах, с базой разработки они не смешиваются.
+- Laravel видит только переменные, перечисленные в начале `docker-compose.prod.yml`. Нужна новая — допишите её туда.
+
+---
+
+## Фронтенд: Blade, Livewire, Inertia + Vue
+
+### Blade
+
+Страницы — в `resources/views/`, стили и скрипты — в `resources/css` и `resources/js`. Подключаются в шаблоне через `@vite(['resources/css/app.css', 'resources/js/app.js'])`.
+
+### Livewire
+
+В стартовом наборе Livewire и компоненты Flux уже установлены. В чистый проект Laravel Livewire добавляется одной командой:
+
+```bash
+make composer-require PACKAGE=livewire/livewire
+make artisan CMD="make:livewire counter"
+```
+
+### Inertia + Vue
+
+Маршруты и контроллеры — обычные, но вместо Blade контроллер возвращает страницу Vue:
+
+```php
+return Inertia::render('posts/Index', ['posts' => Post::latest()->get()]);
+```
+
+Страница — файл `resources/js/pages/posts/Index.vue`, данные приходят в `props`. API и `fetch` не нужны.
+
+**Wayfinder** создаёт функции TypeScript для маршрутов Laravel, чтобы не писать адреса руками. Файлы появляются сами в `resources/js/routes` и `resources/js/actions`, в git они не попадают. Для этого в контейнере Node есть ещё и PHP.
+
+### Переменные `VITE_*`
+
+Vite вписывает их в код при сборке, и их видит любой посетитель: секреты в них не кладите. `VITE_APP_NAME` уже настроена. Новую для production добавьте в три места: `ARG` в стадии `frontend-build` файла `docker/Dockerfile`, `args` в `docker-compose.prod.yml` и значение в `.env.production`.
+
+---
+
+## SSR для Inertia
+
+Без SSR страницы Inertia рисует браузер, и в исходном HTML их нет. Для кабинета и админки это не важно, а для публичных страниц, которые должны находить поисковики, включите SSR: HTML будет готовить отдельный сервер на Node. Blade и Livewire это не нужно.
+
+1. В `config/inertia.php` удалите весь блок `'ssr' => [...]`. Тогда настройки SSR будут браться из `.env`.
+2. Для разработки поставьте в `.env` `INERTIA_SSR_ENABLED=true` и выполните `make up`.
+3. Для production уберите `#` перед двумя строками в `.env.production` и выполните `make up-prod`:
+
+```dotenv
+COMPOSE_PROFILES=ssr
+INERTIA_SSR_ENABLED=true
+```
+
+Проверка: в исходном коде страницы (`curl -s http://localhost:8050/login`) есть её текст.
+
+- **`window` и `localStorage`** на сервере нет: обращайтесь к ним в `onMounted`.
+- **Если сервер SSR упал,** сайт продолжает работать: страницу нарисует браузер.
+- Логи — `make logs-ssr-prod`, в разработке — `make logs-node`.
+
+---
+
+## Очередь и расписание
+
+Очередь (`laravel-queue-nginx-uds`) и планировщик (`laravel-scheduler-nginx-uds`) — отдельные контейнеры с тем же образом, что и приложение. Запускать `queue:work` и `schedule:work` руками не нужно.
+
+- **В production после ошибки** задача повторяется до трёх раз, на одну попытку даётся 50 секунд. Нужно больше — поднимите в `docker-compose.prod.yml` `--timeout` и `stop_grace_period` очереди и `retry_after` в `config/queue.php`. Порядок такой: `--timeout` меньше `retry_after`.
+- **Не хватает одной очереди** — запустите несколько копий в Dokploy или через `docker compose up --scale`. Планировщик держите в одной копии.
 
 ---
 
 ## Команды Makefile
 
+`make` или `make help` покажет весь список.
+
 ### Управление контейнерами
 
 | Команда | Описание |
-|---------|----------|
-| `make up` | Запустить проект (dev) |
-| `make up-prod` | Запустить проект (prod) |
-| `make down` | Остановить dev-контейнеры |
-| `make down-prod` | Остановить prod-контейнеры |
+|---|---|
+| `make setup` | Полная инициализация проекта с нуля |
+| `make key` | Напечатать новый APP_KEY для .env.production |
+| `make up` | Запустить контейнеры (Dev) |
+| `make up-prod` | Собрать и запустить контейнеры (Prod) |
+| `make down` | Остановить контейнеры |
+| `make down-prod` | Остановить контейнеры (Prod) |
 | `make restart` | Перезапустить контейнеры |
-| `make build` | Собрать образы |
-| `make rebuild` | Пересобрать dev-образы без кэша |
-| `make rebuild-prod` | Пересобрать prod-образы без кэша |
+| `make build` | Собрать образы (Dev) |
+| `make build-prod` | Собрать образы (Prod) |
+| `make rebuild` | Пересобрать образы без кэша (Dev) |
+| `make rebuild-prod` | Пересобрать prod образы без кэша |
 | `make status` | Статус контейнеров |
+| `make status-prod` | Статус контейнеров (Prod) |
 | `make clean` | Удалить контейнеры и тома |
-| `make clean-all` | Полная очистка dev (+ образы) |
+| `make clean-all` | Полная очистка (контейнеры, образы, тома) |
+| `make clean-prod` | Удалить prod контейнеры и тома |
+| `make clean-all-prod` | Полная очистка prod (контейнеры, образы, тома) |
 | `make dev-reset` | Сброс среды разработки |
-| `make clean-prod` | Удалить prod-контейнеры и тома |
-| `make clean-all-prod` | Полная очистка prod (+ образы) |
-| `make prod-reset` | Сброс prod-среды |
+| `make prod-reset` | Сброс prod среды |
 
 ### Логи
 
 | Команда | Описание |
-|---------|----------|
-| `make logs` | Все dev-сервисы |
-| `make logs-prod` | Все prod-сервисы |
-| `make logs-php` | PHP-FPM |
-| `make logs-php-prod` | PHP-FPM (prod) |
-| `make logs-nginx` | Nginx |
-| `make logs-nginx-prod` | Nginx (prod) |
-| `make logs-postgres` | PostgreSQL |
-| `make logs-postgres-prod` | PostgreSQL (prod) |
-| `make logs-redis` | Redis |
-| `make logs-redis-prod` | Redis (prod) |
-| `make logs-queue` | Queue Worker |
-| `make logs-queue-prod` | Queue Worker (prod) |
-| `make logs-scheduler` | Scheduler |
-| `make logs-scheduler-prod` | Scheduler (prod) |
-| `make logs-node` | Node (HMR) |
-| `make logs-pgadmin` | pgAdmin |
+|---|---|
+| `make logs` | Показать логи всех сервисов |
+| `make logs-prod` | Показать логи всех сервисов (Prod) |
+| `make logs-app` | Просмотр логов приложения |
+| `make logs-app-prod` | Просмотр логов приложения (Prod) |
+| `make logs-node` | Просмотр логов Node.js (Vite) |
+| `make logs-ssr-prod` | Просмотр логов SSR для Inertia (Prod) |
+| `make logs-nginx` | Просмотр логов Nginx |
+| `make logs-nginx-prod` | Просмотр логов Nginx (Prod) |
+| `make logs-queue` | Просмотр логов очереди |
+| `make logs-queue-prod` | Просмотр логов очереди (Prod) |
+| `make logs-scheduler` | Просмотр логов планировщика |
+| `make logs-scheduler-prod` | Просмотр логов планировщика (Prod) |
+| `make logs-migrate-prod` | Просмотр логов миграций (Prod) |
+| `make logs-postgres` | Просмотр логов PostgreSQL |
+| `make logs-postgres-prod` | Просмотр логов PostgreSQL (Prod) |
+| `make logs-redis` | Просмотр логов Redis |
+| `make logs-redis-prod` | Просмотр логов Redis (Prod) |
+| `make logs-pgadmin` | Просмотр логов pgAdmin |
 
 ### Shell-доступ
 
 | Команда | Описание |
-|---------|----------|
-| `make shell-php` | Консоль PHP-контейнера |
-| `make shell-php-prod` | Консоль PHP-контейнера (prod) |
-| `make shell-nginx` | Консоль Nginx |
-| `make shell-nginx-prod` | Консоль Nginx (prod) |
-| `make shell-node` | Консоль Node |
-| `make shell-postgres` | PostgreSQL CLI (`psql`) |
-| `make shell-postgres-prod` | PostgreSQL CLI (`psql`) для prod |
-| `make shell-redis` | Redis CLI / ping |
-| `make shell-redis-prod` | Redis CLI / ping для prod |
-| `make shell-queue` | Консоль Queue Worker |
-| `make shell-queue-prod` | Консоль Queue Worker (prod) |
-| `make shell-scheduler` | Консоль Scheduler |
-| `make shell-scheduler-prod` | Консоль Scheduler (prod) |
+|---|---|
+| `make shell` | Войти в контейнер приложения |
+| `make shell-prod` | Войти в контейнер приложения (Prod) |
+| `make shell-node` | Войти в контейнер Node.js |
+| `make shell-nginx` | Войти в контейнер Nginx |
+| `make shell-nginx-prod` | Войти в контейнер Nginx (Prod) |
+| `make shell-queue` | Войти в контейнер очереди |
+| `make shell-queue-prod` | Войти в контейнер очереди (Prod) |
+| `make shell-scheduler` | Войти в контейнер планировщика |
+| `make shell-scheduler-prod` | Войти в контейнер планировщика (Prod) |
+| `make shell-postgres` | Подключиться к PostgreSQL CLI |
+| `make shell-postgres-prod` | Подключиться к PostgreSQL CLI (Prod) |
+| `make shell-redis` | Подключиться к Redis CLI |
+| `make shell-redis-prod` | Подключиться к Redis CLI (Prod) |
 
-### Laravel и зависимости
+### Laravel, фронтенд и миграции
 
 | Команда | Описание |
-|---------|----------|
-| `make setup` | Полная инициализация проекта |
-| `make install-deps` | Установить Composer + NPM зависимости |
-| `make artisan CMD="..."` | Любая artisan-команда |
-| `make composer CMD="..."` | Любая composer-команда |
-| `make composer-install` | `composer install` |
-| `make composer-update` | `composer update` |
-| `make composer-require PACKAGE=vendor/pkg` | `composer require` |
+|---|---|
+| `make composer-install` | Установить зависимости через Composer |
+| `make composer-update` | Обновить зависимости через Composer |
+| `make composer-require` | Установить пакет через Composer (make composer-require PACKAGE=vendor/package) |
+| `make composer` | Запустить команду composer (make composer CMD="outdated") |
+| `make artisan` | Запустить команду artisan (make artisan CMD="make:model Post -mc") |
+| `make tinker` | Запустить Laravel Tinker |
+| `make npm-install` | Установить NPM зависимости |
+| `make npm-require` | Установить пакет для фронтенда (make npm-require PACKAGE=@vueuse/core) |
+| `make npm-build` | Собрать фронтенд в public/build |
+| `make npm` | Запустить команду npm (make npm CMD="outdated") |
 | `make migrate` | Запустить миграции |
+| `make migrate-status` | Показать, какие миграции выполнены |
 | `make rollback` | Откатить миграции |
-| `make fresh` | Пересоздать БД + сиды |
-| `make tinker` | Laravel Tinker |
-| `make test-php` | PHP-тесты |
-| `make test-coverage` | Тесты с покрытием |
-| `make npm-install` | `npm install` |
-| `make npm-dev` | Vite dev server |
-| `make npm-build` | Production-сборка фронтенда |
-| `make permissions` | Исправить права `storage` и `bootstrap/cache` |
-| `make cleanup-nginx` | Удалить `public/.htaccess` |
+| `make fresh` | Пересоздать базу и запустить сиды |
+| `make test` | Запустить тесты Laravel (PHPUnit) |
+| `make test-coverage` | Запустить тесты с покрытием кода |
+| `make lint` | Проверить и исправить стиль кода Laravel (Pint) |
+| `make permissions` | Исправить права на storage и bootstrap/cache |
 | `make info` | Показать информацию о проекте |
-| `make validate` | Проверить HTTP-доступность сервисов |
+| `make validate` | Проверить доступность сервисов по HTTP |
 
 ---
 
 ## Тестирование
 
 ```bash
-make test-php
+make test           # папка tests/
 make test-coverage
+make lint           # стиль кода (Pint)
 ```
 
-Особенности тестирования:
-- По умолчанию используется основная БД, если иное не настроено в `phpunit.xml`
-- Для покрытия используется Xdebug
+Тесты работают с SQLite в памяти (`phpunit.xml`), базу разработки они не трогают. В наборе Inertia есть ещё проверки для Vue: `make npm CMD="run check"` и `make npm CMD="run types:check"`.
 
 ---
 
 ## Production-деплой
 
-Минимальная последовательность для локальной проверки production-режима:
+Перед деплоем проверьте:
+- `APP_KEY` создан для этого сервера и сохранён в надёжном месте: без него не расшифровать данные;
+- `APP_URL` — настоящий адрес сайта с `https://`;
+- `DB_PASSWORD` и `REDIS_PASSWORD` длинные и случайные. Пустые compose не примет;
+- `MAIL_*` заполнены, если проект отправляет письма. Значение `log` письма не отправляет;
+- `package-lock.json` добавлен в git: тогда на сервере соберутся те же версии пакетов;
+- настроены резервные копии томов `postgres-data-prod` и `storage-app-prod` (загруженные файлы).
 
-```bash
-cp .env.production.example .env.production
-make up-prod
-make logs-prod
-```
+### Dokploy
 
-Что важно проверить перед деплоем:
-- Актуальные значения `APP_URL`, `APP_KEY`, `DB_*`, `REDIS_*` в `.env.production`
-- Настройки внешнего reverse proxy / TLS-терминации, если HTTPS завершается вне контейнера
-- Доступность постоянных томов для PostgreSQL и Redis
-- Политику перезапуска и мониторинг контейнеров
+1. Создайте сервис типа **Compose** и укажите файл `docker-compose.prod.yml`.
+2. Перенесите значения из `.env.production` в **Environment**. `APP_PORT` не нужен: порты наружу не открываются.
+3. В **Domains** выберите сервис `laravel-nginx-uds` и порт `80`. HTTPS и домен берёт на себя Traefik.
+4. Если на сервере несколько проектов из этого boilerplate, включите **Isolated Deployments**: имена сервисов у них одинаковые.
+
+Миграции запускаются при каждом деплое сами.
+
+**Если миграция упала,** новая версия не запустится, а старая к этому моменту уже остановлена: сайт не работает до исправления. Посмотрите `make logs-migrate-prod` или логи в Dokploy, исправьте миграцию или верните прошлую версию кода и повторите деплой. Рискованную миграцию сначала проверяйте через `make up-prod`.
 
 ---
 
 ## Архитектура Docker
 
-### Схема взаимодействия
-
 ```text
-                    ┌─────────────┐
-                    │   Client    │
-                    └──────┬──────┘
-                           │ :80 / :8050
-                    ┌──────▼──────┐
-                    │    Nginx    │
-                    │   (Alpine)  │
-                    └──────┬──────┘
-                           │ Unix Socket
-                    ┌──────▼──────┐
-                    │   PHP-FPM   │──────────┐
-                    │ (8.5 Alpine)│          │
-                    └──────┬──────┘          │
-                           │                 │
-                 ┌─────────▼─────────┐ ┌────▼─────┐
-                 │   PostgreSQL 18   │ │ Redis 8.6│
-                 └───────────────────┘ └──────────┘
+                 ┌─────────────┐
+                 │   Client    │
+                 └──────┬──────┘
+                        │ :8050
+                 ┌──────▼──────┐
+                 │    Nginx    │
+                 └──────┬──────┘
+                        │ Unix Socket
+┌─────────────┐  ┌──────▼──────┐  кладёт задачи   ┌────────────┐
+│     SSR     │◄─│   Laravel   │─────────────────►│ Redis 8.12 │
+│  (Inertia,  │  │   PHP-FPM   │                  └─────┬──────┘
+│ по желанию) │  └──────┬──────┘                        │ забирает
+└─────────────┘         │                               │ задачи
+                 ┌──────▼──────────┐              ┌─────▼──────┐
+                 │ PostgreSQL 18.7 │◄─────────────│  очередь   │
+                 └──────▲──────────┘              └────────────┘
+                        │
+              ┌─────────┴─────────┐
+       ┌──────┴──────┐     ┌──────┴──────┐
+       │   migrate   │     │ планировщик │
+       └─────────────┘     └─────────────┘
+      один раз перед
+      запуском (prod)
 ```
 
-### Ключевая идея
-
-Nginx выступает как frontend web server и проксирует PHP-запросы в PHP-FPM через Unix Socket (`/var/run/php/php-fpm.sock`). Это даёт ту же контейнерную изоляцию, но без накладных расходов TCP внутри связки Nginx ↔ PHP-FPM.
+В разработке рядом работает ещё контейнер Node с Vite.
 
 ---
 
 ## Конфигурация сервисов
 
-### PHP-FPM
-- Базовый runtime Laravel-приложения
-- В dev-режиме монтирует код проекта
-- В prod-режиме собирается как финальный immutable image
+- **Nginx** (`laravel-nginx-uds`). Отдаёт файлы из `public/` и `/storage`, остальные запросы передаёт в PHP-FPM.
+- **Приложение** (`laravel-php-nginx-uds`). PHP-FPM. Число процессов и таймауты — в `docker/php/www.conf`.
+- **Node** (`laravel-node-nginx-uds`). Только разработка: Vite. В production фронтенд собирается внутри образа.
+- **SSR** (`laravel-ssr-nginx-uds`). Только production и только если включён.
+- **Очередь и планировщик** (`laravel-queue-nginx-uds`, `laravel-scheduler-nginx-uds`). Если процесс упадёт, Docker перезапустит контейнер.
+- **Миграции** (`laravel-migrate-nginx-uds`). Только production. Статус `Exited (0)` для него нормальный.
+- **PostgreSQL.** Данные в томе `postgres-data`, в production — `postgres-data-prod`.
+- **Redis.** Кеш, сессии и очередь. Сохраняет данные на диск.
+- **pgAdmin.** Только разработка.
 
-### Nginx
-- Обслуживает публичные ассеты
-- Проксирует PHP через FastCGI
-- Использует конфигурацию из `docker/nginx/conf.d/laravel.conf`
+При запуске в production приложение выполняет `php artisan optimize`: запоминает настройки и маршруты, и запросы обрабатываются быстрее. Поэтому `env()` вызывайте только в файлах `config/`, а в остальном коде берите `config()`.
 
-### PostgreSQL
-- Основная реляционная БД
-- В dev-режиме проброшена на `DB_FORWARD_PORT`
-
-### Redis
-- Кэш, очереди, сессии
-- В dev-режиме проброшен на `REDIS_FORWARD_PORT`
-
-### Node
-- Нужен только в development для Vite HMR
-
-### Queue Worker / Scheduler
-- Отдельные сервисы для фоновых задач Laravel
-- Запускаются как отдельные процессы в Docker Compose
-
-### pgAdmin
-- Доступен только в dev-окружении
-- Используется для администрирования PostgreSQL через браузер
-
----
-
-## SSL/TLS (HTTPS)
-
-По умолчанию boilerplate рассчитан на локальную работу по HTTP. Для production HTTPS обычно завершается:
-- либо на внешнем reverse proxy / ingress,
-- либо на балансировщике перед контейнерами.
-
-Если TLS нужен внутри контейнерного контура, настройте отдельный frontend proxy или адаптируйте `laravel.conf` под SSL-виртуальный хост и сертификаты.
+**Адрес для проверки:** `/up` — Laravel запущен.
 
 ---
 
 ## Troubleshooting
 
 ### Сайт не открывается
-- Проверьте `make status`
-- Проверьте `make logs-nginx`
-- Убедитесь, что порт `NGINX_PORT` свободен
+- `make status`, затем `make logs-nginx` и `make logs-app`.
+- `port is already allocated` — порт занят. Поменяйте его в `.env`.
+- Подробности ошибки Laravel — в `storage/logs/laravel.log`, в production — `make logs-app-prod`.
 
-### Laravel не подключается к БД
-- Проверьте `DB_HOST=laravel-postgres-nginx-uds`
-- Проверьте `make logs-postgres`
-- Убедитесь, что в `.env` выбран `DB_CONNECTION=pgsql`
+### Страница без стилей, или правки фронтенда не видны
+- `make logs-node`. После установки пакетов — `make npm-install`.
+- Остался файл `public/hot`, хотя Vite не работает: запустите `make up` или удалите файл.
 
-### Redis недоступен
-- Проверьте `REDIS_HOST=laravel-redis-nginx-uds`
-- Проверьте `make logs-redis`
-- Если задан пароль, убедитесь, что он совпадает в `.env` и compose
+### `php: not found` или `Error generating types` при сборке
+Сборка идёт не в контейнере, а на компьютере без PHP. Выполните `make npm-build`.
 
-### Vite HMR не работает
-- Проверьте `make logs-node`
-- Убедитесь, что порт `5173` свободен
-- Проверьте, что frontend использует Vite и зависимости установлены
+### `password authentication failed`
+PostgreSQL запоминает пароль при первом запуске. Если поменяли `DB_PASSWORD` позже, верните прежний или удалите данные: `make clean`, затем `make setup`.
 
-### Ошибки прав доступа
-- Выполните:
+### `NOAUTH Authentication required`
+Пароль Redis в `.env` поменялся, а контейнер остался старый: `make up`.
 
-```bash
-make permissions
-```
+### Задачи не выполняются
+`make logs-queue`. В production очередь помнит старый код до перезапуска, при деплое она перезапускается сама.
 
-### Остался `public/.htaccess`
-- Выполните:
+### `relation "..." does not exist`
+Миграции не выполнены: `make migrate`.
 
-```bash
-make cleanup-nginx
-```
+### Нет прав на запись в `storage`
+`make permissions`.
+
+### Загрузка файла отдаёт 413
+Запрос больше 20 МБ. Поднимите предел в `php.ini` и `php.prod.ini` (`upload_max_filesize`, `post_max_size`), в `docker/nginx/conf.d/laravel.conf` (`client_max_body_size`).

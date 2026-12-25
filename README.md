@@ -1,65 +1,77 @@
-# Laravel Boilerplate (PHP-FPM + Nginx Unix Socket + PostgreSQL + Redis)
+# Laravel Boilerplate (PHP-FPM + Nginx (Unix Socket) + PostgreSQL + Redis)
 
-Этот репозиторий представляет собой **универсальный boilerplate** для развертывания Laravel-проектов с использованием высокопроизводительной связки сервисов через **Unix Sockets**.
+Универсальный boilerplate для проектов, где **Laravel** сам отдаёт страницы: **Blade, Livewire или Inertia + Vue**. Всё работает в Docker.
 
 ## 🚀 Основные возможности
 
-*   **Высокая производительность:** Связь между Nginx и PHP-FPM реализована через **Unix Socket** в общем томе, что исключает накладные расходы TCP-стека.
 *   **Современный стек:**
-    *   **PHP 8.5 (Alpine)** — свежая версия с предустановленными расширениями (bcmath, gd, intl, pdo_pgsql и др.).
-    *   **Nginx 1.31** — оптимизированный конфиг для Laravel через FastCGI.
-    *   **PostgreSQL 18.2** — основная база данных.
-    *   **Redis 8.6** — для кеширования и очередей.
-    *   **Node.js 24** — для сборки фронтенда (Vite) с поддержкой Hot Module Replacement (HMR).
-*   **Разделение окружений:** Готовые конфигурации для **Development** (с монтированием кода и HMR) и **Production** (multi-stage сборка, иммутабельные образы, автоматические миграции).
-*   **Инструменты разработки:**
-    *   **pgAdmin 4** — удобный веб-интерфейс для управления БД (доступен только в dev-режиме).
-    *   **Xdebug** — предустановлен и легко включается через `.env`.
-    *   **Makefile** — автоматизация всех рутинных операций (установка, запуск, логи, команды artisan).
-*   **Production Ready:** Отдельные compose-конфигурации для локального production-запуска и дальнейшей интеграции в CI/CD.
+    *   **Laravel 13** на **PHP 8.5** — PHP-FPM и Nginx, связаны через Unix Socket.
+    *   **Node.js 24 и Vite** — правки фронтенда сразу видны в браузере (HMR).
+    *   **PostgreSQL 18.7** — основная база данных.
+    *   **Redis 8.12** — кеш, сессии и очередь.
+*   **Любой фронтенд Laravel:** Blade, Livewire с Flux, Inertia + Vue. Официальные стартовые наборы собираются без доработок.
+*   **SSR для Inertia** — по желанию: отдельный контейнер, чтобы страницы видели поисковики.
+*   **Очередь и планировщик** — отдельные контейнеры.
+*   **Разделение окружений:** **Development** (правки видны сразу, pgAdmin, Xdebug) и **Production** (multi-stage сборка, только рабочие зависимости, запуск не от root).
+*   **Миграции отдельным шагом:** в production выполняются один раз перед запуском новой версии.
+*   **Загруженные файлы не пропадают** при деплое: они лежат в отдельном томе.
+
+## 🎯 Для каких проектов
+
+| Что делаете | Что брать |
+|---|---|
+| Сайт или приложение без мобильного клиента | **`laravel-starter-nginx-uds` (этот)** |
+| API нужен ещё и мобильному приложению или боту | `laravel-starter-nginx-uds-vue` |
+| То же, но сайт должны находить поисковики | `laravel-starter-nginx-uds-nuxt` |
+
+Каким будет фронтенд, решаете при создании проекта:
+
+| Фронтенд | Кому подходит |
+|---|---|
+| **Blade** | Простые сайты и админки, где мало интерактивного |
+| **Livewire** | Интерактивные страницы на PHP, почти без JavaScript |
+| **Inertia + Vue** | Интерфейс на Vue, а маршруты и контроллеры — обычные, Laravel |
 
 ## 📂 Структура проекта
 
-*   `docker/` — Dockerfiles и конфигурационные файлы для PHP, Nginx и др.
-*   `docker-compose.yml` — Базовая конфигурация сервисов и разработка.
-*   `docker-compose.prod.yml` — Прод-конфигурация сервисов.
-*   `docker-compose.prod.local.yml` — Настройки для локального запуска продакшена.
-*   `Makefile` — Главный пульт управления проектом.
+*   `docker/` — Dockerfile и настройки сервисов.
+*   `docker-compose.yml` — разработка.
+*   `docker-compose.prod.yml` — production на сервере.
+*   `docker-compose.prod.local.yml` — добавка для запуска production на своей машине.
+*   `Makefile` — главный пульт управления проектом.
+
+Это не готовое приложение: файлы копируются в новый проект.
 
 ## 🛠 Быстрый старт (Development)
 
-1.  Клонируйте репозиторий в корень вашего Laravel-проекта (или создайте новый: `composer create-project laravel/laravel .`).
-2.  Настройте файлы окружения:
+1.  Создайте проект Laravel — шаг 1 в [SETUP.md](SETUP.md).
+2.  Скопируйте в папку проекта файлы boilerplate — шаг 2 в [SETUP.md](SETUP.md).
+3.  Настройте окружение и запустите:
     ```bash
     cp .env.example .env
-    ```
-    *(Убедитесь, что параметры БД и Redis в `.env` соответствуют именам сервисов в docker-compose).*
-3.  Запустите полную инициализацию:
-    ```bash
     make setup
     ```
-    Эта команда соберет образы, запустит контейнеры, установит зависимости (Composer & NPM), создаст ключи и запустит миграции.
 
 ## 💻 Основные команды (Makefile)
 
-*   `make up` — Запустить проект в dev-режиме (на порту `8050` или `NGINX_PORT`).
-*   `make up-prod` — Запустить проект в prod-режиме локально (на порту 8050 по умолчанию).
-*   `make down` — Остановить контейнеры.
-*   `make setup` — Полная инициализация проекта (сборка, запуск, миграции).
-*   `make artisan CMD="migrate"` — Выполнить команду artisan.
-*   `make shell-php` — Войти в консоль PHP-контейнера.
-*   `make shell-redis` — Проверить доступность Redis.
-*   `make npm-dev` — Запустить Vite (HMR).
-*   `make info` — Показать информацию о портах и сервисах.
-*   `make logs` — Просмотр логов всех сервисов.
+*   `make up` / `make down` — запустить и остановить проект.
+*   `make up-prod` — запустить production локально.
+*   `make artisan CMD="make:model Post -mc"` — выполнить команду artisan.
+*   `make migrate` — выполнить миграции.
+*   `make composer-require PACKAGE=vendor/package` — установить пакет Laravel.
+*   `make npm-require PACKAGE=@vueuse/core` — установить пакет для фронтенда.
+*   `make test`, `make lint` — тесты и стиль кода.
+*   `make logs-app`, `make logs-node`, `make logs-queue` — логи.
+*   `make shell` — войти в контейнер приложения.
+*   `make validate` — проверить, что всё отвечает.
+*   `make help` — все команды.
 
 ## 🔗 Доступы (Default)
 
-*   **Web-сайт:** [http://localhost:8050](http://localhost:8050)
-*   **pgAdmin:** [http://localhost:8080](http://localhost:8080)
-*   **Vite HMR:** [http://localhost:5173](http://localhost:5173)
-*   **Postgres:** `localhost:5432` (снаружи, если не переопределено в `.env`)
-*   **Redis:** `localhost:6379` (снаружи, если не переопределено в `.env`)
+*   **Сайт:** [http://localhost:8050](http://localhost:8050)
+*   **pgAdmin:** [http://localhost:8080](http://localhost:8080) — `admin@example.com` / `admin`
+*   **PostgreSQL:** `localhost:5432` — `postgres` / `password`
+*   **Redis:** `localhost:6379` — пароль `password`
 
 ---
 *Подробная инструкция по установке и настройке находится в [SETUP.md](SETUP.md).*
